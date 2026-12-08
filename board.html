@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Tactic Board · Slough Tactic Playbook</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Public+Sans:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;height:100%;background:#0E1812;color:#E8EFE6;font-family:'Public Sans',Arial,sans-serif;overflow:hidden;overscroll-behavior:none}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#14231A}
+header a{color:#F2B632;text-decoration:none;font-weight:600;font-size:15px}
+header h1{font-family:'Oswald',Arial,sans-serif;font-size:18px;margin:0;flex:1;text-align:center;letter-spacing:1px}
+header select{background:#22352A;color:#E8EFE6;border:1px solid #3A5444;border-radius:8px;padding:6px;font-size:14px}
+#wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:8px}
+svg#pitch{max-width:100%;max-height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 10px 16px;background:#14231A}
+.tools button{background:#22352A;color:#E8EFE6;border:1px solid #3A5444;border-radius:20px;padding:9px 14px;font-size:14px;font-weight:600}
+.tools button.on{background:#F2B632;color:#14231A;border-color:#F2B632}
+.tok{cursor:grab}
+.tok text{font-family:'Public Sans',Arial,sans-serif;font-weight:700;pointer-events:none}
+</style></head><body>
+<div id="app">
+<header>
+<a href="index.html">‹ Book</a>
+<h1>TACTIC BOARD</h1>
+<select id="formation" aria-label="Our formation">
+<option value="433">4-3-3</option><option value="442">4-4-2</option><option value="4231">4-2-3-1</option><option value="352">3-5-2</option>
+</select>
+</header>
+<div id="wrap"><svg id="pitch" aria-label="Football pitch with movable players"></svg></div>
+<div class="tools">
+<button data-mode="move" class="on">✋ Move</button>
+<button data-mode="pass">➝ Pass</button>
+<button data-mode="run">⇢ Run</button>
+<button id="them">Hide them</button>
+<button id="undo">↶ Undo</button>
+<button id="clear">Clear arrows</button>
+<button id="reset">Reset</button>
+</div>
+</div>
+<script>
+// Pitch is 105 long x 68 wide. Positions stored as {x: along length (0 = our goal), y: across}.
+const L=105,Wd=68, NS='http://www.w3.org/2000/svg';
+const F={
+ '433':[[4,34],[20,8],[17,25],[17,43],[20,60],[38,20],[35,34],[38,48],[55,10],[60,34],[55,58]],
+ '442':[[4,34],[20,8],[17,25],[17,43],[20,60],[38,8],[36,26],[36,42],[38,60],[56,27],[56,41]],
+ '4231':[[4,34],[20,8],[17,25],[17,43],[20,60],[32,27],[32,41],[46,12],[46,34],[46,56],[60,34]],
+ '352':[[4,34],[17,18],[16,34],[17,50],[36,6],[34,22],[32,34],[34,46],[36,62],[56,27],[56,41]]
+};
+const THEM=[[101,34],[85,8],[88,25],[88,43],[85,60],[67,20],[70,34],[67,48],[48,16],[46,34],[48,52]];
+let state, hist=[], mode='move', showThem=true;
+const svg=document.getElementById('pitch');
+function fresh(f){return {us:F[f].map(p=>[...p]),them:THEM.map(p=>[...p]),ball:[10,34],arrows:[],f};}
+function load(){try{const s=JSON.parse(localStorage.getItem('stp-board'));if(s&&s.us)return s;}catch(e){}return fresh('433');}
+function save(){try{localStorage.setItem('stp-board',JSON.stringify(state));}catch(e){}}
+function push(){hist.push(JSON.stringify(state));if(hist.length>60)hist.shift();}
+state=load(); document.getElementById('formation').value=state.f||'433';
+function portrait(){return innerHeight>innerWidth;}
+// map pitch coords -> svg coords
+function toS(x,y){return portrait()?[y,L-x]:[x,y];}
+function toP(sx,sy){return portrait()?[L-sy,sx]:[sx,sy];}
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e;}
+function line(x1,y1,x2,y2,a){const [a1,b1]=toS(x1,y1),[a2,b2]=toS(x2,y2);return el('line',Object.assign({x1:a1,y1:b1,x2:a2,y2:b2},a));}
+function draw(){
+ svg.innerHTML='';
+ const P=portrait(); const vw=P?Wd:L, vh=P?L:Wd;
+ svg.setAttribute('viewBox',`-3 -3 ${vw+6} ${vh+6}`);
+ const fit=Math.min((innerWidth-16)/(vw+6),(document.getElementById('wrap').clientHeight-16)/(vh+6));
+ svg.setAttribute('width',(vw+6)*fit);svg.setAttribute('height',(vh+6)*fit);
+ const d=el('defs',{});
+ const m=el('marker',{id:'ah',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:4,markerHeight:4,orient:'auto'},d);el('path',{d:'M0,0 L10,5 L0,10 z',fill:'#F4F1E8'},m);
+ el('rect',{x:-3,y:-3,width:vw+6,height:vh+6,fill:'#2B6441',rx:1.5});
+ for(let i=0;i<L;i+=10.5){ if((i/10.5)%2<1){const [ax,ay]=toS(i,0),[bx,by]=toS(i+10.5,Wd);el('rect',{x:Math.min(ax,bx),y:Math.min(ay,by),width:Math.abs(bx-ax),height:Math.abs(by-ay),fill:'#2F6B45'});}}
+ const st={stroke:'#E8EFE6','stroke-width':0.35,fill:'none',opacity:0.9};
+ const rect=(x1,y1,x2,y2)=>{const [a,b]=toS(x1,y1),[c,e]=toS(x2,y2);el('rect',Object.assign({x:Math.min(a,c),y:Math.min(b,e),width:Math.abs(c-a),height:Math.abs(e-b)},st));};
+ rect(0,0,L,Wd);line(L/2,0,L/2,Wd,st);
+ const [cx,cy]=toS(L/2,Wd/2);el('circle',Object.assign({cx,cy,r:9.15},st));el('circle',{cx,cy,r:0.4,fill:'#E8EFE6'});
+ rect(0,13.85,16.5,54.15);rect(L-16.5,13.85,L,54.15);rect(0,24.85,5.5,43.15);rect(L-5.5,24.85,L,43.15);
+ [[11,34],[L-11,34]].forEach(([x,y])=>{const [a,b]=toS(x,y);el('circle',{cx:a,cy:b,r:0.35,fill:'#E8EFE6'});});
+ rect(-2,30.34,0,37.66);rect(L,30.34,L+2,37.66);
+ state.arrows.forEach(a=>line(a[1],a[2],a[3],a[4],{stroke:'#F4F1E8','stroke-width':0.6,'stroke-dasharray':a[0]==='run'?'1.6 1.2':'','marker-end':'url(#ah)','stroke-linecap':'round'}));
+ if(showThem) state.them.forEach((p,i)=>tok('them',i,p,'#D64545','#FFFFFF',i+1));
+ state.us.forEach((p,i)=>tok('us',i,p,i===0?'#7FB3E6':'#F2B632','#14231A',i+1));
+ const [bx,by]=toS(...state.ball);const g=el('g',{class:'tok','data-k':'ball'});
+ el('circle',{cx:bx,cy:by,r:1.1,fill:'#FFFFFF',stroke:'#14231A','stroke-width':0.25},g);
+ el('circle',{cx:bx,cy:by,r:3,fill:'transparent'},g);
+}
+function tok(team,i,p,fill,tc,n){
+ const [x,y]=toS(...p);const g=el('g',{class:'tok','data-k':team,'data-i':i});
+ el('circle',{cx:x,cy:y,r:2.3,fill,stroke:'#14231A','stroke-width':0.3},g);
+ const t=el('text',{x,y:y+0.85,'text-anchor':'middle','font-size':2.4,fill:tc},g);t.textContent=n;
+ el('circle',{cx:x,cy:y,r:3.6,fill:'transparent'},g);
+}
+function pt(e){const r=svg.getBoundingClientRect(),vb=svg.viewBox.baseVal;const sx=vb.x+(e.clientX-r.left)/r.width*vb.width,sy=vb.y+(e.clientY-r.top)/r.height*vb.height;return toP(sx,sy);}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+let drag=null,arrow=null,preview=null;
+svg.addEventListener('pointerdown',e=>{
+ const g=e.target.closest('.tok');const [x,y]=pt(e);
+ if(mode==='move'&&g){push();drag={k:g.dataset.k,i:+g.dataset.i};svg.setPointerCapture(e.pointerId);e.preventDefault();return;}
+ if(mode!=='move'){arrow=[mode,x,y,x,y];svg.setPointerCapture(e.pointerId);e.preventDefault();}
+});
+svg.addEventListener('pointermove',e=>{
+ let [x,y]=pt(e);x=clamp(x,-2,L+2);y=clamp(y,-2,Wd+2);
+ if(drag){if(drag.k==='ball')state.ball=[x,y];else state[drag.k][drag.i]=[x,y];draw();}
+ else if(arrow){arrow[3]=x;arrow[4]=y;draw();line(arrow[1],arrow[2],x,y,{stroke:'#F2B632','stroke-width':0.6,'stroke-dasharray':arrow[0]==='run'?'1.6 1.2':'','marker-end':'url(#ah)'});}
+});
+function end(){
+ if(drag){drag=null;save();}
+ if(arrow){if(Math.hypot(arrow[3]-arrow[1],arrow[4]-arrow[2])>2.5){push();state.arrows.push(arrow);save();}arrow=null;draw();}
+}
+svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(o=>o.classList.toggle('on',o===b));});
+document.getElementById('undo').onclick=()=>{if(hist.length){state=JSON.parse(hist.pop());save();draw();}};
+document.getElementById('clear').onclick=()=>{if(state.arrows.length){push();state.arrows=[];save();draw();}};
+document.getElementById('reset').onclick=()=>{push();state=fresh(document.getElementById('formation').value);save();draw();};
+document.getElementById('formation').onchange=e=>{push();state.us=F[e.target.value].map(p=>[...p]);state.f=e.target.value;save();draw();};
+document.getElementById('them').onclick=e=>{showThem=!showThem;e.target.textContent=showThem?'Hide them':'Show them';draw();};
+addEventListener('resize',draw);draw();
+</script></body></html>

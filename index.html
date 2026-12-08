@@ -7,7 +7,7 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:#0E1812;font-family:'Public Sans',Arial,sans-serif;font-size:17px;line-height:1.55;color:#1E2A22}
-.page{display:none;min-height:100vh;padding:28px 20px 110px;background:#F4F1E8}
+.page{display:none;min-height:100vh;padding:64px 20px 110px;background:#F4F1E8}
 .page.on{display:block}
 .page.dark{background:#14231A;color:#E8EFE6}
 .inner{max-width:1100px;margin:0 auto}
@@ -36,6 +36,7 @@ li{margin-bottom:8px;color:#3D4A42}
 .twocol{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:28px}
 #nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:18px;padding:14px 0 18px;background:rgba(14,24,18,.92);color:#E8EFE6;font-size:15px;z-index:5}
 #nav button{background:#F2B632;color:#14231A;border:0;border-radius:24px;padding:10px 22px;font-size:15px;font-weight:600}
+#board{position:fixed;top:12px;right:12px;z-index:6;background:#F2B632;color:#14231A;text-decoration:none;font-weight:600;font-size:14px;padding:8px 14px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 #nav button:disabled{opacity:.35}
 </style></head><body>
 
@@ -72,6 +73,7 @@ li{margin-bottom:8px;color:#3D4A42}
 </div></div>
 </div></section>
 
+<a id="board" href="board.html">Tactic board ›</a>
 <div id="nav"><button id="prev">‹ Prev</button><span id="count"></span><button id="next">Next ›</button></div>
 <script>
 const s=[...document.querySelectorAll('.page')];let i=0;
